@@ -181,18 +181,89 @@ export default function Starfield({
         });
     };
 
+    let constCanvas: OffscreenCanvas | HTMLCanvasElement | null = null;
+    let constColor = "";
+
+    const buildConstCanvas = (activeColor: string): OffscreenCanvas | HTMLCanvasElement => {
+      const cw = Math.max(1, Math.round(w * dpr));
+      const ch = Math.max(1, Math.round(h * dpr));
+      const oc: OffscreenCanvas | HTMLCanvasElement =
+        typeof OffscreenCanvas !== "undefined"
+          ? new OffscreenCanvas(cw, ch)
+          : (() => { const c = document.createElement("canvas"); c.width = cw; c.height = ch; return c; })();
+      const octx = (oc as OffscreenCanvas).getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      for (const c of CONSTELLATIONS) {
+        const baseX = c.cx * w;
+        const baseY = c.cy * h;
+        const positions = c.stars.map(([sx, sy, sz]) => ({
+          x: baseX + sx * c.scale,
+          y: baseY + sy * c.scale,
+          size: (1.2 + sz * 1.1),
+        }));
+
+        octx.strokeStyle = activeColor;
+        octx.lineWidth = 0.75;
+        octx.globalAlpha = 0.45;
+        octx.beginPath();
+        for (const [s1, s2] of c.edges) {
+          const p1 = positions[s1];
+          const p2 = positions[s2];
+          if (p1 && p2) {
+            octx.moveTo(p1.x, p1.y);
+            octx.lineTo(p2.x, p2.y);
+          }
+        }
+        octx.stroke();
+
+        for (let si = 0; si < positions.length; si++) {
+          const p = positions[si];
+          const starTwinkle = 0.8;
+
+          octx.fillStyle = activeColor;
+          octx.globalAlpha = 0.3 * starTwinkle;
+          octx.beginPath();
+          octx.arc(p.x, p.y, p.size * 2.8, 0, Math.PI * 2);
+          octx.fill();
+
+          octx.fillStyle = "#ffffff";
+          octx.globalAlpha = 0.9 * starTwinkle;
+          octx.beginPath();
+          octx.arc(p.x, p.y, p.size * 0.95, 0, Math.PI * 2);
+          octx.fill();
+        }
+
+        octx.fillStyle = activeColor;
+        octx.globalAlpha = 0.28;
+        octx.font = "500 8px sans-serif";
+        octx.textAlign = "center";
+        octx.fillText(c.name, baseX, baseY + 48 * c.scale);
+      }
+
+      constColor = activeColor;
+      return oc;
+    };
+
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = reduce ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       w = cv.clientWidth;
       h = cv.clientHeight;
       cv.width = w * dpr;
       cv.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      constCanvas = null; // invalidate offscreen cache on resize
     };
 
+    let moveScheduled = false;
     const onMove = (e: PointerEvent) => {
-      pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
-      pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+      if (moveScheduled) return;
+      moveScheduled = true;
+      requestAnimationFrame(() => {
+        moveScheduled = false;
+        pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+        pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
     };
 
     const frame = (t: number) => {
@@ -225,66 +296,18 @@ export default function Starfield({
       const pulse = 0.5 + 0.5 * Math.sin(t * 0.001);
 
       // ---- 1. RENDER REAL CONSTELLATIONS IN DEEP SPACE ----
-      if (warpEase < 0.8) {
+      if (warpEase < 0.8 && w > 0 && h > 0) {
+        if (!constCanvas || constColor !== activeColor) {
+          constCanvas = buildConstCanvas(activeColor);
+        }
         ctx.globalCompositeOperation = "lighter";
         const cDepth = 0.35; // Parallax depth in deep background
         const offX = -pointer.x * 22 * cDepth;
         const offY = -pointer.y * 22 * cDepth;
         const constAlpha = (1 - warpEase) * (reduce ? 0.35 : 0.22 + 0.12 * pulse);
 
-        for (const c of CONSTELLATIONS) {
-          const baseX = c.cx * w + offX;
-          const baseY = c.cy * h + offY;
-
-          // Calculate absolute screen positions for all stars in constellation
-          const positions = c.stars.map(([sx, sy, sz]) => ({
-            x: baseX + sx * c.scale,
-            y: baseY + sy * c.scale,
-            size: (1.2 + sz * 1.1),
-          }));
-
-          // Draw celestial connection lines
-          ctx.strokeStyle = activeColor;
-          ctx.lineWidth = 0.75;
-          ctx.globalAlpha = constAlpha * 0.45;
-          ctx.beginPath();
-          for (const [s1, s2] of c.edges) {
-            const p1 = positions[s1];
-            const p2 = positions[s2];
-            if (p1 && p2) {
-              ctx.moveTo(p1.x, p1.y);
-              ctx.lineTo(p2.x, p2.y);
-            }
-          }
-          ctx.stroke();
-
-          // Draw constellation star nodes with soft halos
-          for (let si = 0; si < positions.length; si++) {
-            const p = positions[si];
-            const starTwinkle = reduce ? 0.8 : 0.6 + 0.4 * Math.sin(t * 0.0015 + si * 1.5);
-
-            // Outer soft aura
-            ctx.fillStyle = activeColor;
-            ctx.globalAlpha = constAlpha * 0.3 * starTwinkle;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size * 2.8, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Core star
-            ctx.fillStyle = "#ffffff";
-            ctx.globalAlpha = constAlpha * 0.9 * starTwinkle;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.size * 0.95, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Delicate celestial label
-          ctx.fillStyle = activeColor;
-          ctx.globalAlpha = constAlpha * 0.28;
-          ctx.font = "500 8px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(c.name, baseX, baseY + 48 * c.scale);
-        }
+        ctx.globalAlpha = constAlpha;
+        ctx.drawImage(constCanvas, offX, offY, w, h);
       }
 
       // ---- 2. RENDER DRIFTING PARTICLES & WARP STREAKS ----

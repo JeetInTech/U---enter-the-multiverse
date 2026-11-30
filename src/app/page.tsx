@@ -109,7 +109,9 @@ export default function U() {
     root.setProperty("--hue-bg", tint.bg);
   }, [tint.hex, tint.glow, tint.bg]);
 
-  // a soul this browser has already made comes back as itself, with what it found
+  // a soul this browser has already made comes back as itself; all dependent
+  // fetches run in parallel once the soul id is known — one round-trip cluster
+  // instead of 5-6 sequential waterfall requests on startup
   useEffect(() => {
     loadMe()
       .then(async (s) => {
@@ -124,10 +126,23 @@ export default function U() {
         });
         setSoulId(s.id);
         setReturning(true);
-        setFound(await loadLore(s.id));
+        // Run all remaining fetches in parallel
+        const [lore, blocks, blockedSouls, links, echoes] = await Promise.all([
+          loadLore(s.id),
+          loadBlocks(s.id),
+          loadBlockedSouls(s.id),
+          loadLinks(s.id),
+          fetchEchoes(s.id),
+        ]);
+        setFound(lore);
+        setBlockedIds(blocks);
+        setBlockedSouls(blockedSouls);
+        setLinks(links);
+        setEchoes(echoes);
+        setUnreadEchoes(getUnreadEchoCount(echoes));
       })
       .catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // how much has ever happened in each region — refreshed each time you surface
   useEffect(() => {
@@ -144,15 +159,6 @@ export default function U() {
       })
       .catch(() => {});
   }, [soulId]);
-
-  // load blocks + constellation + inbox once the soul is known
-  useEffect(() => {
-    if (!soulId) return;
-    loadBlocks(soulId).then(setBlockedIds).catch(() => {});
-    loadBlockedSouls(soulId).then(setBlockedSouls).catch(() => {});
-    loadLinks(soulId).then(setLinks).catch(() => {});
-    refreshEchoes();
-  }, [soulId, refreshEchoes]);
 
   useEffect(() => {
     if (stage === "map") refreshEchoes();

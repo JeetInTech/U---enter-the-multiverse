@@ -123,7 +123,7 @@ export async function loadRegion(region: string, meId: string | null): Promise<M
     .select(SELECT)
     .eq("region", region)
     .order("created_at", { ascending: true })
-    .limit(120);
+    .limit(50);
   if (error) throw error;
   return (data as unknown as Row[]).map((r) => toMsg(r, meId));
 }
@@ -202,12 +202,18 @@ const seedStats = (): Stats =>
     ]),
   );
 
+let _statsCache: { data: Stats; ts: number } | null = null;
+
 export async function loadStats(): Promise<Stats> {
   const c = db();
   if (!c) return seedStats();
+  // Return cached result if it's less than 60 seconds old
+  if (_statsCache && Date.now() - _statsCache.ts < 60_000) return _statsCache.data;
   const { data, error } = await c.from("region_stats").select("region, souls, voices");
   if (error) throw error;
-  return Object.fromEntries(data.map((r) => [r.region, { souls: r.souls, voices: r.voices }]));
+  const result = Object.fromEntries(data.map((r) => [r.region, { souls: r.souls, voices: r.voices }]));
+  _statsCache = { data: result, ts: Date.now() };
+  return result;
 }
 
 /* ---------- lore ---------- */

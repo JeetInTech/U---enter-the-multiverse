@@ -155,7 +155,15 @@ export default function RegionView({
   }, [region.id, soulId, soul.name]);
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+    const el = scroller.current;
+    if (!el) return;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    // If user has scrolled up more than 300px, snap instantly so we don't
+    // drag them back against their will; near the bottom, stay smooth.
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: distFromBottom < 300 ? "smooth" : "instant",
+    });
   }, [msgs.length]);
 
   // a fragment of lore surfaces once you have been here a moment
@@ -712,7 +720,7 @@ function Message({
       initial={{ opacity: 0, y: 26, filter: "blur(10px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       exit={{ opacity: 0, y: -10 }}
-      transition={{ delay: Math.min(i * 0.06, 0.5), type: "spring", stiffness: 150, damping: 20 }}
+      transition={{ delay: Math.min(i * 0.03, 0.2), type: "spring", stiffness: 180, damping: 22 }}
       style={{ zIndex: stack }}
       className={`relative flex items-start gap-4 ${m.mine ? "flex-row-reverse text-right" : ""}`}
     >

@@ -34,7 +34,7 @@ export default function Avatar({
       {/* aura — a soft field of the soul's colour, animated by CSS class */}
       <div
         className={`absolute rounded-full aura-${soul.aura} ${
-          size < 64 ? "-inset-[22%] blur-md" : "-inset-[45%] blur-2xl"
+          size < 64 ? "-inset-[22%] blur-md" : "-inset-[35%] blur-xl"
         }`}
         style={{
           background: `radial-gradient(circle, ${c.glow}cc 0%, ${c.hex}55 38%, transparent 70%)`,

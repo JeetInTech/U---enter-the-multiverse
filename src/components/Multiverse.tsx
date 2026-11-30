@@ -159,35 +159,42 @@ export default function Multiverse({
       >
         {/* threads between the worlds */}
         <svg className="absolute inset-0 h-full w-full" aria-hidden>
-          {WEB.map(([a, b], i) => (
-            <motion.line
-              key={`${a}-${b}`}
-              x1={`${PLACE[a].x}%`}
-              y1={`${PLACE[a].y}%`}
-              x2={`${PLACE[b].x}%`}
-              y2={`${PLACE[b].y}%`}
-              stroke="#8ea2c8"
-              strokeWidth={0.6}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: focus ? 0.06 : [0.1, 0.28, 0.1] }}
-              transition={{ duration: 7, repeat: Infinity, delay: i * 0.8 }}
-            />
-          ))}
-          {voidOpen &&
-            WEB.map(([a], i) => (
-              <motion.line
-                key={`void-${a}`}
+          {/* web threads — one group animation instead of 7 */}
+          <motion.g
+            animate={{ opacity: focus ? 0.06 : [0.1, 0.28, 0.1] }}
+            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+          >
+            {WEB.map(([a, b]) => (
+              <line
+                key={`${a}-${b}`}
                 x1={`${PLACE[a].x}%`}
                 y1={`${PLACE[a].y}%`}
-                x2="50%"
-                y2="51%"
-                stroke="#ffffff"
-                strokeWidth={0.4}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: [0, 0.22, 0] }}
-                transition={{ duration: 5, repeat: Infinity, delay: i * 0.7 }}
+                x2={`${PLACE[b].x}%`}
+                y2={`${PLACE[b].y}%`}
+                stroke="#8ea2c8"
+                strokeWidth={0.6}
               />
             ))}
+          </motion.g>
+          {/* void threads — one group animation instead of 7 */}
+          {voidOpen && (
+            <motion.g
+              animate={{ opacity: [0, 0.22, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+            >
+              {WEB.map(([a]) => (
+                <line
+                  key={`void-${a}`}
+                  x1={`${PLACE[a].x}%`}
+                  y1={`${PLACE[a].y}%`}
+                  x2="50%"
+                  y2="51%"
+                  stroke="#ffffff"
+                  strokeWidth={0.4}
+                />
+              ))}
+            </motion.g>
+          )}
         </svg>
 
         {visible.map((r, i) => (
@@ -410,8 +417,8 @@ function World({
       animate={{
         opacity: dimmed ? 0.35 : 1,
         scale: 1,
-        y: reduce || opening ? 0 : [0, -14, 0, 10, 0],
-        x: reduce || opening ? 0 : [0, 8, 0, -8, 0],
+        y: reduce || opening || here === 0 ? 0 : [0, -14, 0, 10, 0],
+        x: reduce || opening || here === 0 ? 0 : [0, 8, 0, -8, 0],
       }}
       transition={{
         opacity: { duration: 0.5 },
